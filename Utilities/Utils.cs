@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Collections;
-using System.Runtime.Serialization.Formatters.Binary;
 using UnityEngine;
 using TMPro;
 
@@ -29,7 +28,7 @@ namespace Nebula
             TextMeshPro text = textObject.AddComponent<TextMeshPro>();
             text.GetComponent<RectTransform>().localPosition = Vector3.zero;
             text.alignment = TextAlignmentOptions.Center;
-            text.enableWordWrapping = false;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
             text.autoSizeTextContainer = true;
             text.text = message;
             text.fontSize = fontSize;
@@ -43,7 +42,7 @@ namespace Nebula
             {
                 Rigidbody canvasBody = canvasObject.AddComponent<Rigidbody>();
                 canvasBody.useGravity = false;
-                canvasBody.velocity = velocity.Value;
+                canvasBody.linearVelocity = velocity.Value;
             }
 
             if (rotation != null)
@@ -62,52 +61,45 @@ namespace Nebula
         }
 
         // Type T must be marked as "[System.Serializable]".
-        public static void SerializedSave<T>(T saveData, string path) where T : class
+        public static void SaveToJson<T>(T saveData, string path) where T : class
         {
-            BinaryFormatter formatter = new BinaryFormatter();
-
-            FileStream fileStream = new FileStream(path, FileMode.Create);
-
             try
             {
-                formatter.Serialize(fileStream, saveData);
+                string directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory))
+                    Directory.CreateDirectory(directory);
+
+                string json = JsonUtility.ToJson(saveData, true);
+                File.WriteAllText(path, json);
             }
             catch (Exception e)
             {
                 Debug.Log("File Stream Failed!");
                 Debug.Log(e);
             }
-            fileStream.Close();
         }
 
         // Type T must be marked as "[System.Serializable]".
-        public static T LoadSerializedSave<T>(string path) where T : class
+        public static T LoadFromJson<T>(string path) where T : class
         {
             if (File.Exists(path))
             {
-                BinaryFormatter formatter = new BinaryFormatter();
-                FileStream fileStream = new FileStream(path, FileMode.Open);
-
-                T loadedData = default(T);
                 try
                 {
-                    loadedData = formatter.Deserialize(fileStream) as T;
+                    string json = File.ReadAllText(path);
+                    return JsonUtility.FromJson<T>(json);
                 }
                 catch (Exception e)
                 {
                     Debug.Log("File Stream Failed!");
                     Debug.Log(e);
-                    fileStream.Close();
-                    return loadedData;
+                    return default(T);
                 }
-                fileStream.Close();
-
-                return loadedData;
             }
             else
             {
                 Debug.Log("No Save Found!");
-                return default(T); ;
+                return default(T);
             }
         }
     }

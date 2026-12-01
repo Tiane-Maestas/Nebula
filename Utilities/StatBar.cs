@@ -6,6 +6,7 @@ using TMPro;
 
 namespace Nebula
 {
+    [System.Serializable]
     public struct StatBarText
     {
         public bool Visible;
@@ -19,6 +20,7 @@ namespace Nebula
             Anchor = anchor;
         }
     }
+    [System.Serializable]
     public struct StatBarConfig
     {
         public string Name;
@@ -76,7 +78,7 @@ namespace Nebula
                 textObject.transform.SetParent(canvasObject.transform);
                 _statText = textObject.AddComponent<TextMeshPro>();
                 _statText.autoSizeTextContainer = true;
-                _statText.enableWordWrapping = false;
+                _statText.textWrappingMode = TextWrappingModes.NoWrap;
                 _statText.text = "";
             }
 

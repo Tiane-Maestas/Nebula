@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using Unity.Services.Core;
 using Unity.Services.Authentication;
@@ -35,7 +36,17 @@ namespace Nebula.Multiplayer
 
                 string joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
-                RelayServerData relayServerData = new RelayServerData(allocation, "dtls");
+                RelayServerEndpoint dtlsEndpoint = allocation.ServerEndpoints.First(e => e.ConnectionType == "dtls");
+                RelayServerData relayServerData = new RelayServerData(
+                    dtlsEndpoint.Host,
+                    (ushort)dtlsEndpoint.Port,
+                    allocation.AllocationIdBytes,
+                    allocation.ConnectionData,
+                    allocation.ConnectionData,
+                    allocation.Key,
+                    dtlsEndpoint.Secure,
+                    dtlsEndpoint.ConnectionType == "wss"
+                );
                 NetworkManager.Singleton.GetComponent<UnityTransport>().SetRelayServerData(relayServerData);
                 NetworkManager.Singleton.StartHost();
 
@@ -63,7 +74,17 @@ namespace Nebula.Multiplayer
 
                 JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(joinCode);
 
-                RelayServerData relayServerData = new RelayServerData(joinAllocation, "dtls");
+                RelayServerEndpoint dtlsEndpoint = joinAllocation.ServerEndpoints.First(e => e.ConnectionType == "dtls");
+                RelayServerData relayServerData = new RelayServerData(
+                    dtlsEndpoint.Host,
+                    (ushort)dtlsEndpoint.Port,
+                    joinAllocation.AllocationIdBytes,
+                    joinAllocation.ConnectionData,
+                    joinAllocation.HostConnectionData,
+                    joinAllocation.Key,
+                    dtlsEndpoint.Secure,
+                    dtlsEndpoint.ConnectionType == "wss"
+                );
                 NetworkManager.Singleton.GetComponent<UnityTransport>().SetRelayServerData(relayServerData);
                 NetworkManager.Singleton.StartClient();
             }

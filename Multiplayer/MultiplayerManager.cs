@@ -38,6 +38,7 @@ namespace Nebula.Multiplayer
             LAN
         }
         private TransportMode _currentTransportMode = TransportMode.Relay;
+        public TransportMode CurrentTransportMode => _currentTransportMode;
 
         private void ConfigureLanTransport()
         {
