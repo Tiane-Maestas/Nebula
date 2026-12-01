@@ -213,7 +213,7 @@ namespace Nebula
             if (canvas != null)
                 return canvas.transform;
 
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            Canvas[] canvases = FindObjectsByType<Canvas>();
             foreach (Canvas c in canvases)
             {
                 if (c.isActiveAndEnabled && c.isRootCanvas)

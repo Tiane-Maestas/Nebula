@@ -11,7 +11,7 @@ namespace Nebula
             {
                 if (_instance == null)
                 {
-                    T[] singletonsInScene = FindObjectsByType<T>(FindObjectsSortMode.None);
+                    T[] singletonsInScene = FindObjectsByType<T>();
 
                     // Create Singleton if not created or Throw error if more than 1 singleton exists or Use existing singleton.
                     if (singletonsInScene.Length == 0)
