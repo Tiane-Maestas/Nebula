@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /*
  * State Ideas:
@@ -17,6 +18,9 @@ namespace Nebula
     {
         [SerializeField] private CameraState2D _cameraState = CameraState2D.Default;
         private Camera _camera;
+        private PixelPerfectCamera _pixelPerfectCamera;
+        private float _currentOrthoSize;
+        private bool _initialized;
 
         [Header("'Default' State")]
         [SerializeField] private Vector3 _defaultPosition;
@@ -44,15 +48,68 @@ namespace Nebula
         private bool _moving = false;
 
         public Vector3 DefaultPosition => _defaultPosition;
-        public float DefaultOrthographicSize => _defaultOrthographicSize;
+        public float DefaultOrthographicSize
+        {
+            get
+            {
+                EnsureInitialized();
+                return _defaultOrthographicSize;
+            }
+        }
+        public float CurrentOrthographicSize
+        {
+            get
+            {
+                EnsureInitialized();
+                return UsePixelPerfectZoom ? _currentOrthoSize : (_camera != null ? _camera.orthographicSize : _defaultOrthographicSize);
+            }
+        }
         public bool IsMoving => _moving;
         public CameraState2D CurrentState => _cameraState;
+        private bool UsePixelPerfectZoom => _pixelPerfectCamera != null && _pixelPerfectCamera.enabled;
 
         private void Awake()
         {
+            EnsureInitialized();
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_initialized)
+                return;
+
+            _initialized = true;
             _camera = this.GetComponent<Camera>();
-            _defaultPosition = _camera.transform.position;
-            _defaultOrthographicSize = _camera.orthographicSize;
+            _pixelPerfectCamera = this.GetComponent<PixelPerfectCamera>();
+            if (_camera != null)
+                _defaultPosition = _camera.transform.position;
+            _currentOrthoSize = GetCameraLogicalOrthographicSize();
+            _defaultOrthographicSize = _currentOrthoSize;
+        }
+
+        private float GetCameraLogicalOrthographicSize()
+        {
+            if (UsePixelPerfectZoom)
+                return (_pixelPerfectCamera.refResolutionY * 0.5f) / Mathf.Max(1, _pixelPerfectCamera.assetsPPU);
+
+            return _camera != null ? _camera.orthographicSize : _defaultOrthographicSize;
+        }
+
+        private void ApplyOrthographicSize(float orthoSize)
+        {
+            _currentOrthoSize = orthoSize;
+
+            if (UsePixelPerfectZoom)
+            {
+                float safeSize = Mathf.Max(0.01f, orthoSize);
+                int targetPPU = Mathf.Max(1, Mathf.RoundToInt((_pixelPerfectCamera.refResolutionY * 0.5f) / safeSize));
+                if (_pixelPerfectCamera.assetsPPU != targetPPU)
+                    _pixelPerfectCamera.assetsPPU = targetPPU;
+            }
+            else if (_camera != null)
+            {
+                _camera.orthographicSize = orthoSize;
+            }
         }
 
         private void Update()
@@ -75,7 +132,7 @@ namespace Nebula
             if (_camera != null)
             {
                 _camera.transform.position = _defaultPosition;
-                _camera.orthographicSize = _defaultOrthographicSize;
+                ApplyOrthographicSize(_defaultOrthographicSize);
             }
         }
 
@@ -142,7 +199,8 @@ namespace Nebula
         {
             float smoothTime = Mathf.Max(0.01f, 1f / Mathf.Max(speed, 0.01f));
             _camera.transform.position = Vector3.SmoothDamp(_camera.transform.position, targetPos, ref _followVelocity, smoothTime);
-            _camera.orthographicSize = Mathf.SmoothDamp(_camera.orthographicSize, targetSize, ref _sizeVelocity, smoothTime);
+            float nextSize = Mathf.SmoothDamp(CurrentOrthographicSize, targetSize, ref _sizeVelocity, smoothTime);
+            ApplyOrthographicSize(nextSize);
         }
 
         private void MoveCamera(Vector3 targetPosition, float targetSize, float travelTime, AnimationCurve animationCurve)
@@ -168,13 +226,13 @@ namespace Nebula
             if (travelTime <= 0f)
             {
                 _camera.transform.position = targetPosition;
-                _camera.orthographicSize = targetSize;
+                ApplyOrthographicSize(targetSize);
                 _moving = false;
                 yield break;
             }
 
             Vector3 startPosition = _camera.transform.position;
-            float startSize = _camera.orthographicSize;
+            float startSize = CurrentOrthographicSize;
             float elapsedTime = 0.0f;
 
             while (elapsedTime < travelTime)
@@ -188,14 +246,14 @@ namespace Nebula
                     t = ratio * ratio * (3f - 2f * ratio); // Cubic SmoothStep (EaseInOut)
 
                 _camera.transform.position = Vector3.LerpUnclamped(startPosition, targetPosition, t);
-                _camera.orthographicSize = Mathf.LerpUnclamped(startSize, targetSize, t);
+                ApplyOrthographicSize(Mathf.LerpUnclamped(startSize, targetSize, t));
 
                 yield return null;
                 elapsedTime += Time.deltaTime;
             }
 
             _camera.transform.position = targetPosition;
-            _camera.orthographicSize = targetSize;
+            ApplyOrthographicSize(targetSize);
             _moving = false;
         }
 
