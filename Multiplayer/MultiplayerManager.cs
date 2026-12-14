@@ -19,6 +19,13 @@ namespace Nebula.Multiplayer
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
         }
 
+        public static double GetSyncedTime()
+        {
+            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
+                ? NetworkManager.Singleton.ServerTime.Time
+                : Time.timeAsDouble;
+        }
+
         public void SignOut()
         {
             if (AuthenticationService.Instance.IsSignedIn)
