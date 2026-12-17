@@ -10,12 +10,20 @@ namespace Nebula
     public static class Utils
     {
         // Needs testing in 3D.
-        public static GameObject DisplayInfo(Transform transform, string message, float time = 0.0f, Vector3? offset = null, Vector3? rotation = null, Vector3? velocity = null, float fontSize = 4.0f, Color? color = null, TMP_FontAsset font = null) 
+        public static GameObject DisplayInfo(Transform transform, string message, float time = 0.0f, Vector3? offset = null, Vector3? rotation = null, Vector3? velocity = null, float fontSize = 4.0f, Color? color = null, TMP_FontAsset font = null, bool parentToTransform = true) 
         {
             // Create a canvas to put text onto at the transform passed in.
             GameObject canvasObject = new GameObject("Custom Canvas: " + message);
-            canvasObject.transform.SetParent(transform);
-            canvasObject.transform.localPosition = (offset != null) ? (Vector3)offset : Vector3.zero;
+            if (parentToTransform)
+            {
+                canvasObject.transform.SetParent(transform);
+                canvasObject.transform.localPosition = (offset != null) ? (Vector3)offset : Vector3.zero;
+            }
+            else
+            {
+                Vector3 basePos = transform != null ? transform.position : Vector3.zero;
+                canvasObject.transform.position = basePos + ((offset != null) ? (Vector3)offset : Vector3.zero);
+            }
 
             Canvas textCanvas = canvasObject.AddComponent<Canvas>();
             textCanvas.renderMode = RenderMode.WorldSpace;
@@ -51,7 +59,8 @@ namespace Nebula
             if (time == 0.0f)
                 time = Time.fixedDeltaTime; // Destroy it after 1 physics call.
 
-            GameObject.Destroy(canvasObject, time);
+            if (time > 0.0f)
+                GameObject.Destroy(canvasObject, time);
             return canvasObject;
         }
 
