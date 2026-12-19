@@ -14,12 +14,13 @@ public class PopupMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     [SerializeField] private float _hoverDelay = 0.25f;
     [SerializeField] private string _defaultText = "";
 
-    private static GameObject _popupInstance;
-    private static RectTransform _popupRectTransform;
-    private static TMP_Text _popupText;
+    private static readonly Dictionary<GameObject, GameObject> _popupInstances = new Dictionary<GameObject, GameObject>();
     private static Canvas _parentCanvas;
     private static PopupMenu _activeInstance;
 
+    private GameObject _popupInstance;
+    private RectTransform _popupRectTransform;
+    private TMP_Text _popupText;
     private Coroutine _hoverWaitCoroutine;
     private string _localPopupText;
 
@@ -32,8 +33,7 @@ public class PopupMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             return;
         }
 
-        // Initialize the static instance only once
-        if (_popupInstance == null)
+        if (_parentCanvas == null)
         {
             _parentCanvas = GetComponentInParent<Canvas>();
             if (_parentCanvas == null)
@@ -42,17 +42,22 @@ public class PopupMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
                 enabled = false;
                 return;
             }
-
-            _popupInstance = Instantiate(_popupPrefab, _parentCanvas.transform);
-            _popupInstance.transform.SetAsLastSibling();
-            _popupRectTransform = _popupInstance.GetComponent<RectTransform>();
-            
-            _popupRectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-            _popupRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            _popupText = _popupInstance.GetComponentInChildren<TMP_Text>();
-            _popupInstance.SetActive(false);
         }
 
+        // Initialize one shared instance per prefab
+        if (!_popupInstances.TryGetValue(_popupPrefab, out _popupInstance) || _popupInstance == null)
+        {
+            _popupInstance = Instantiate(_popupPrefab, _parentCanvas.transform);
+            _popupInstance.transform.SetAsLastSibling();
+            RectTransform rect = _popupInstance.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            _popupInstance.SetActive(false);
+            _popupInstances[_popupPrefab] = _popupInstance;
+        }
+
+        _popupRectTransform = _popupInstance.GetComponent<RectTransform>();
+        _popupText = _popupInstance.GetComponentInChildren<TMP_Text>();
         _localPopupText = _defaultText;
     }
 
@@ -69,9 +74,7 @@ public class PopupMenu : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
         // If the popup is active, ensure it stays upright regardless of the parent's rotation
         if (_popupInstance != null && _popupInstance.activeSelf)
-        {
             _popupInstance.transform.rotation = Quaternion.identity;
-        }
     }
 
     private void OnDisable()
